@@ -130,6 +130,8 @@ HIDDEN_IMPORTS = [
     'system.tracing',
     'voice',
     'voice.stt',
+    'voice.tts',
+    'voice.recorder',
     'voice.vad',
     'voice.biometrics',
     'voice.streaming_stt',

@@ -18,7 +18,10 @@ import time
 import wave
 
 import numpy as np
-import sounddevice as sd
+try:
+    import sounddevice as sd
+except ImportError:
+    sd = None
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
@@ -51,6 +54,8 @@ def _audio_callback(indata, frames, time_info, status):
 
 def _record_audio(duration: float) -> tuple[np.ndarray, float]:
     """Record audio for N seconds. Returns (audio_data, peak_amplitude)."""
+    if sd is None:
+        raise RuntimeError("sounddevice is not installed. Run: pip install sounddevice")
     global _is_recording
     _is_recording = True
 
@@ -136,7 +141,10 @@ async def record_and_transcribe(duration: float = 5.0):
 
     # Record in a thread to not block the event loop
     loop = asyncio.get_event_loop()
-    audio, peak = await loop.run_in_executor(None, _record_audio, duration)
+    try:
+        audio, peak = await loop.run_in_executor(None, _record_audio, duration)
+    except RuntimeError as e:
+        return {"text": "", "amplitude": 0.0, "error": str(e)}
 
     if peak < 0.005:
         return {"text": "", "amplitude": peak, "error": "No audio detected"}

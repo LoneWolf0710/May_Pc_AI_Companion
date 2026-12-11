@@ -162,10 +162,10 @@ class RemoteControl:
             qr.make(fit=True)
             factory = qrcode.image.svg.SvgPathImage
             img = qr.make_image(image_factory=factory)
-            from io import StringIO
-            buf = StringIO()
+            from io import BytesIO
+            buf = BytesIO()
             img.save(buf)
-            return buf.getvalue()
+            return buf.getvalue().decode("utf-8")
         except ImportError:
             return ""
         except Exception as e:

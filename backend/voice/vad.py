@@ -95,12 +95,13 @@ class SileroVAD:
             self._load_attempted = True
             try:
                 import torch
-                # Load the Silero VAD model from torch.hub
+                # Load the Silero VAD model from torch.hub (trust_repo=True avoids blocking stdin prompt)
                 model, utils = torch.hub.load(
                     repo_or_dir='snakers4/silero-vad',
                     model='silero_vad',
                     force_reload=False,
                     onnx=False,
+                    trust_repo=True,
                 )
                 self._model = model
                 self._model_sample_rate = utils[1]  # get_sample_rate
