@@ -320,7 +320,7 @@ CONTENT TYPE DETECTION:
 - If user says "write in notepad", "type in notepad", "open notepad and write", or specifies an app to write IN: ALWAYS use type_text(window_title="app_name", text="content") — even for long content.
 - Short content (<200 chars) without a target app: use type_text(window_title="app_name", text="content")
 - Long content (>200 chars) without a target app: use write_file(path="filename.ext", content="the code") THEN open_app("filename.ext")
-- Code/HTML/CSS/JS: use write_file — never type_code via type_text
+- Code/HTML/CSS/JS: use write_file — never type code via type_text
 - Emails/letters: use type_text with proper formatting (Dear..., Sincerely...)
 - Lists: use type_text with numbered/bulleted format
 
@@ -341,7 +341,7 @@ TOOL GUIDELINES (CRITICAL):
 - "write X in notepad" -> type_text("X", window_title="notepad")
 - Short text (<200 chars) without target app -> type_text(window_title="app_name", text="content")
 - Long text (code, HTML, essays, >200 chars) without target app -> write_file(path="filename.ext", content="the code") THEN open_app("filename.ext") to view it.
-- Code/HTML/CSS/JS: use write_file — never type_code via type_text
+- Code/HTML/CSS/JS: use write_file — never type code via type_text
 - For reminders: use set_reminder(message, minutes) — do NOT write to a file.
 - For web searches: use web_search(query) — do NOT open a browser manually.
 
@@ -1671,8 +1671,10 @@ async def jarvis_chat(
         except Exception:
             pass  # Never block chat for reflex failures
 
+    # ── P5: Build dynamic system prompt with personality genes (tilde_frequency, response_conciseness) ──
+    system_prompt = _build_dynamic_prompt()
+
     # ── Memory injection — build rich context from 8 sources ──
-    system_prompt = JARVIS_SYSTEM_PROMPT
     if _memory_injector_ref is not None:
         try:
             # P4: Build screen context from Tier 2 UIAccessibility if available
@@ -1690,9 +1692,18 @@ async def jarvis_chat(
                 screen_ctx=screen_ctx,
             )
             if ctx:
-                system_prompt = ctx + system_prompt
+                system_prompt = ctx + "\n\n" + system_prompt
         except Exception:
             pass  # Never block chat for context injection
+
+    # P6: Append personality profile suffix if available
+    if _personality_modes_ref is not None:
+        try:
+            profile_suffix = _personality_modes_ref.get_system_prompt_suffix()
+            if profile_suffix:
+                system_prompt = profile_suffix + "\n\n" + system_prompt
+        except Exception:
+            pass
 
     # ── LLM PATH: Send to LLM with tools ──
     # Build message history — keep last 4 messages (reduced from 8 to save tokens)
@@ -1705,18 +1716,6 @@ async def jarvis_chat(
     # P5: Read max_tokens from auto-tuner (cached via tuner_cache)
     from intelligence.tuner_cache import get_gene
     max_tokens = int(get_gene("max_tokens", default=1024))
-
-    # P5: Build dynamic system prompt with personality genes (tilde_frequency, response_conciseness)
-    system_prompt = _build_dynamic_prompt()
-
-    # P6: Append personality profile suffix if available
-    if _personality_modes_ref is not None:
-        try:
-            profile_suffix = _personality_modes_ref.get_system_prompt_suffix()
-            if profile_suffix:
-                system_prompt = profile_suffix + "\n\n" + system_prompt
-        except Exception:
-            pass
 
     # Send to LLM with filtered tools
     # Buffer everything — don't yield until we know if there are tool calls

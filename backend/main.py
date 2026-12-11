@@ -31,7 +31,7 @@ from llm.ollama_client import (
     extract_facts,
 )
 from llm.ollama_config import check_ollama_config, set_ollama_env_vars, get_ollama_config_summary
-from settings import get_setting
+from settings import get_setting, get_settings, update_settings
 from llm.providers import (
     PROVIDERS,
     set_api_key,
@@ -214,15 +214,6 @@ def _load_intelligence():
         from llm.jarvis import set_shadow_learner, set_control_modes
         set_shadow_learner(shadow_learner)
         set_control_modes(control_modes)
-        # P6: Wire personality modes into jarvis.py
-        from llm.jarvis import set_personality_modes
-        set_personality_modes(personality_modes)
-        # P5: Wire skill store into shadow learner for auto-skill creation
-        shadow_learner.set_skill_store(skill_store)
-        # Wire memory injector into jarvis.py for context injection
-        from llm.jarvis import set_memory_injector, set_skill_store
-        set_memory_injector(memory_injector)
-        set_skill_store(skill_store)
         # Wire shadow learner + tone analyzer into memory injector
         memory_injector.set_shadow_learner(shadow_learner)
         memory_injector.set_tone_analyzer(tone_analyzer)
@@ -259,6 +250,14 @@ def _load_intelligence():
         # P6: Personality modes
         from intelligence.personality_modes import PersonalityModes
         personality_modes = PersonalityModes()
+        from llm.jarvis import set_personality_modes
+        set_personality_modes(personality_modes)
+        # P5: Wire skill store into shadow learner for auto-skill creation
+        shadow_learner.set_skill_store(skill_store)
+        # Wire memory injector into jarvis.py for context injection
+        from llm.jarvis import set_memory_injector, set_skill_store
+        set_memory_injector(memory_injector)
+        set_skill_store(skill_store)
         # P6: Security monitor
         from intelligence.security_monitor import SecurityMonitor
         security_monitor = SecurityMonitor()
@@ -2196,6 +2195,45 @@ async def get_endocrine_status():
     return {"hormones": {}, "emotional_state": "neutral"}
 
 
+@app.get("/endocrine/status")
+async def get_endocrine_flat_status():
+    """Get flat float hormone levels for frontend HUD polling."""
+    if endocrine_system:
+        stats = endocrine_system.get_stats()
+        flat_hormones = {
+            name: round(float(info.get("value", 0.0)), 4) if isinstance(info, dict) else float(info)
+            for name, info in stats.get("hormones", {}).items()
+        }
+        return {
+            "hormones": flat_hormones,
+            "emotional_state": stats.get("emotional_state", "neutral"),
+        }
+    return {
+        "hormones": {
+            "cortisol": 0.3, "dopamine": 0.4, "serotonin": 0.6,
+            "adrenaline": 0.2, "oxytocin": 0.3, "endorphin": 0.3,
+        },
+        "emotional_state": "neutral",
+    }
+
+
+@app.get("/brain/status")
+async def get_brain_status():
+    """Get live brain region readiness status for frontend HUD polling."""
+    from llm.tools import TOOLS
+    return {
+        "regions": {
+            "thalamus": "ONLINE",
+            "prefrontal": "READY",
+            "hippocampus": "READY" if vector_store else "OFFLINE",
+            "cerebellum": f"{len(TOOLS)}+",
+            "amygdala": endocrine_system.get_emotional_state().upper() if endocrine_system else "CALM",
+            "brocas": personality_modes.get_status().get("active_profile", "shikimori").upper() if personality_modes else "READY",
+            "brainstem": "ONLINE",
+        }
+    }
+
+
 @app.post("/endocrine/update")
 async def update_endocrine(request: Request):
     """Manually update endocrine hormones (for testing)."""
@@ -2221,6 +2259,19 @@ async def get_sleep_status():
     if sleep_cycle:
         return sleep_cycle.get_status()
     return {"current_state": "wake", "active": False}
+
+
+@app.get("/sleep/status")
+async def get_sleep_hud_status():
+    """Get sleep cycle status formatted for frontend HUD polling."""
+    if sleep_cycle:
+        status = sleep_cycle.get_status()
+        return {
+            "state": str(status.get("current_state", "wake")).upper(),
+            "idle_seconds": int(status.get("idle_seconds", 0)),
+            **status,
+        }
+    return {"state": "WAKE", "idle_seconds": 0, "current_state": "wake", "active": False}
 
 
 @app.post("/sleep/consolidate")
@@ -2565,16 +2616,18 @@ async def force_ui_accessibility_read():
 
 @app.get("/ocr")
 async def get_ocr_status():
-    """Get PaddleOCR reader status."""
+    """Get EasyOCR reader status."""
     try:
         from intelligence.ocr_reader import OCRReader
         reader = OCRReader()
+        loop = asyncio.get_running_loop()
+        available = await loop.run_in_executor(None, reader.is_available)
         return {
-            "available": reader.is_available(),
+            "available": available,
             "last_result": reader.get_last_result().to_dict() if reader.get_last_result() else None,
         }
     except ImportError:
-        return {"available": False, "error": "PaddleOCR not installed"}
+        return {"available": False, "error": "EasyOCR not installed"}
 
 
 @app.post("/ocr/read")
