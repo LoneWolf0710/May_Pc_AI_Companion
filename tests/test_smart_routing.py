@@ -49,9 +49,9 @@ class TestSmartRouteHelper:
     """Test the ACTUAL _smart_route_type_text function imported from jarvis.py."""
 
     def test_long_html_converts_to_write_file(self, smart_route):
-        """type_text with >500 chars of HTML → write_file + open_app."""
-        html = "<!DOCTYPE html>\n<html>\n<body>\n" + "<p>paragraph</p>\n" * 100 + "</body>\n</html>"
-        assert len(html) > 500
+        """type_text with >3000 chars of HTML without window_title → write_file."""
+        html = "<!DOCTYPE html>\n<html>\n<body>\n" + "<p>paragraph</p>\n" * 200 + "</body>\n</html>"
+        assert len(html) > 3000
 
         name, args, extra = smart_route("type_text", {"text": html})
 
@@ -59,14 +59,12 @@ class TestSmartRouteHelper:
         assert args["content"] == html
         assert args["path"].endswith(".html")
         assert "may_output" in args["path"]
-        assert extra is not None
-        assert extra["name"] == "open_app"
-        assert extra["args"]["app_name"] == args["path"]
+        assert extra is None
 
     def test_long_python_converts_to_py(self, smart_route):
-        """type_text with >500 chars of Python → .py file."""
-        py = "import os\nimport sys\n" + "print('hello')\n" * 100
-        assert len(py) > 500
+        """type_text with >3000 chars of Python → .py file."""
+        py = "import os\nimport sys\n" + "print('hello')\n" * 220
+        assert len(py) > 3000
 
         name, args, extra = smart_route("type_text", {"text": py})
 
@@ -74,9 +72,9 @@ class TestSmartRouteHelper:
         assert args["path"].endswith(".py")
 
     def test_long_markdown_converts_to_md(self, smart_route):
-        """type_text with >500 chars of Markdown → .md file."""
-        md = "# Title\n\n" + "Paragraph with content.\n\n" * 80
-        assert len(md) > 500
+        """type_text with >3000 chars of Markdown → .md file."""
+        md = "# Title\n\n" + "Paragraph with content.\n\n" * 150
+        assert len(md) > 3000
 
         name, args, extra = smart_route("type_text", {"text": md})
 
@@ -84,22 +82,21 @@ class TestSmartRouteHelper:
         assert args["path"].endswith(".md")
 
     def test_long_css_converts_to_css(self, smart_route):
-        """type_text with >500 chars of CSS → .css file."""
-        css = "body {\n  margin: 0;\n  padding: 0;\n  font-family: Arial, sans-serif;\n}\n\n.container {\n  max-width: 1200px;\n  margin: 0 auto;\n  padding: 20px;\n}\n\n" + ".item { color: red; }\n" * 50
-        assert len(css) > 500
+        """type_text with >3000 chars of CSS → .css file."""
+        css = "body {\n  margin: 0;\n  padding: 0;\n  font-family: Arial, sans-serif;\n}\n\n.container {\n  max-width: 1200px;\n  margin: 0 auto;\n  padding: 20px;\n}\n\n" + ".item { color: red; }\n" * 150
+        assert len(css) > 3000
 
         name, args, extra = smart_route("type_text", {"text": css})
 
         assert name == "write_file"
         assert args["path"].endswith(".css")
         assert "may_output" in args["path"]
-        assert extra is not None
-        assert extra["name"] == "open_app"
+        assert extra is None
 
     def test_long_json_converts_to_js(self, smart_route):
-        """type_text with >500 chars of JSON starting with { → .js file."""
-        js = '{"config": {' + '"key": "value", ' * 50 + '"end": true}}'
-        assert len(js) > 500
+        """type_text with >3000 chars of JSON starting with { → .js file."""
+        js = '{"config": {' + '"key": "value", ' * 200 + '"end": true}}'
+        assert len(js) > 3000
 
         name, args, extra = smart_route("type_text", {"text": js})
 
@@ -125,15 +122,27 @@ class TestSmartRouteHelper:
         assert extra is None
 
     def test_501_chars_converts(self, smart_route):
-        """501 chars should trigger routing."""
-        text = "x" * 501
-        assert len(text) == 501
+        """3001 chars without window_title should trigger routing; <=3000 stays type_text."""
+        text_mid = "x" * 501
+        name_mid, _, extra_mid = smart_route("type_text", {"text": text_mid})
+        assert name_mid == "type_text"
+        assert extra_mid is None
+
+        text = "x" * 3001
+        assert len(text) == 3001
 
         name, args, extra = smart_route("type_text", {"text": text})
 
         assert name == "write_file"
-        assert extra is not None
-        assert extra["name"] == "open_app"
+        assert extra is None
+
+    def test_window_title_skips_conversion(self, smart_route):
+        """Target window_title should keep type_text even above 3000 chars."""
+        text = "x" * 3500
+        name, args, extra = smart_route("type_text", {"text": text, "window_title": "notepad"})
+        assert name == "type_text"
+        assert args["window_title"] == "notepad"
+        assert extra is None
 
     def test_empty_text_not_converted(self, smart_route):
         """Empty text should NOT be converted."""
@@ -155,11 +164,12 @@ class TestSmartRouteHelper:
         content = '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="UTF-8">\n</head>\n<body>\n'
         content += '<p>"quotes" &amp; &lt;special&gt; chars</p>\n'
         content += "</body>\n</html>\n"
-        content += "<!-- " + "padding " * 100 + "-->"
-        assert len(content) > 500
+        content += "<!-- " + "padding " * 400 + "-->"
+        assert len(content) > 3000
 
         name, args, extra = smart_route("type_text", {"text": content})
 
+        assert name == "write_file"
         assert args["content"] == content
         assert '&amp;' in args["content"]
         assert '"quotes"' in args["content"]
@@ -186,8 +196,8 @@ class TestJarvisSourceCode:
 
     def test_system_prompt_forbids_type_text_for_code(self):
         """System prompt must forbid typing code via type_text."""
-        assert "NEVER try to type code/HTML via type_text" in _JARVIS_SOURCE
-        assert "ALWAYS use write_file for long content" in _JARVIS_SOURCE
+        assert "Code/HTML/CSS/JS: use write_file — never type code via type_text" in _JARVIS_SOURCE
+        assert "write_file" in _JARVIS_SOURCE
 
     def test_max_tokens_increased(self):
         """Follow-up rounds must use max_tokens=1024."""

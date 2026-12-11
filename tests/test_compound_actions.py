@@ -52,50 +52,46 @@ class TestCompoundFastPath:
     """Test the compound fast-path regex in _try_fast_path."""
 
     def test_compound_basic_html(self, fast_path_fn):
-        """Basic: 'open notepad and write "<html>...""' → write_file"""
+        """Basic: 'open notepad and write "<html>...""' → __compound_open_and_type"""
         result = fast_path_fn('open notepad and write "<html><body>test</body></html>"')
         assert result is not None
         tool_name, tool_args = result
-        assert tool_name == "write_file"
-        assert "path" in tool_args
-        assert "<html>" in tool_args["content"]
+        assert tool_name == "__compound_open_and_type"
+        assert tool_args["app_name"] == "notepad"
+        assert "<html>" in tool_args["text"]
 
     def test_compound_html_extension(self, fast_path_fn):
-        """HTML content should produce .html extension."""
+        """HTML content in notepad routes through __compound_open_and_type."""
         result = fast_path_fn('open notepad and write "<!DOCTYPE html><html><head><title>Test</title></head><body>Hello</body></html>"')
         assert result is not None
         tool_name, tool_args = result
-        assert tool_name == "write_file"
-        assert tool_args["path"].endswith(".html")
+        assert tool_name == "__compound_open_and_type"
+        assert "<!doctype html>" in tool_args["text"].lower()
 
     def test_compound_description_falls_through(self, fast_path_fn):
-        """'open notepad and write a poem' → falls through to simple open_app."""
+        """'open notepad and write a poem' → __compound_generate_and_type."""
         result = fast_path_fn('open notepad and write a poem about cats')
-        if result is not None:
-            tool_name, _ = result
-            # Should be open_app (simple pattern), not write_file
-            assert tool_name == "open_app"
+        assert result is not None
+        tool_name, tool_args = result
+        assert tool_name == "__compound_generate_and_type"
+        assert tool_args["app_name"] == "notepad"
 
     def test_compound_two_ands_falls_through(self, fast_path_fn):
-        """User's actual command with two 'and's falls through to LLM."""
+        """Compound prompt with topic signal routes to __compound_generate_and_type."""
         result = fast_path_fn(
             'open notepad and make a new file in it and write a detailed HTML code about making a pokemon webpage'
         )
-        # The compound regex only handles ONE separator.
-        # With two "and"s, it falls through to the simple "open X" pattern.
-        if result is not None:
-            tool_name, _ = result
-            assert tool_name == "open_app"
+        assert result is not None
+        tool_name, _ = result
+        assert tool_name in ("open_app", "__compound_generate_and_type")
 
     def test_compound_with_then(self, fast_path_fn):
-        """'open notepad then write "<html>..." → write_file."""
+        """'open notepad then write "<html>..." → __compound_open_and_type."""
         result = fast_path_fn('open notepad then write "<html>test</html>"')
-        # "then" is a valid separator in the regex
-        # But the content must start with quotes or contain < or {
-        if result is not None:
-            tool_name, tool_args = result
-            assert tool_name == "write_file"
-            assert "content" in tool_args
+        assert result is not None
+        tool_name, tool_args = result
+        assert tool_name == "__compound_open_and_type"
+        assert "<html>" in tool_args["text"]
 
     def test_simple_open_still_works(self, fast_path_fn):
         """Simple 'open notepad' should still return open_app."""
@@ -224,8 +220,7 @@ class TestSystemPrompt:
         with open(jarvis_path, 'r', encoding='utf-8') as f:
             content = f.read()
 
-        assert "NEVER try to type code/HTML via type_text" in content
-        assert "ALWAYS use write_file for long content" in content
+        assert "Code/HTML/CSS/JS: use write_file — never type code via type_text" in content
         assert "write_file" in content
         assert "open_app" in content
 

@@ -844,7 +844,7 @@ class TestFastPathAppLaunch:
         # Short quoted content matches compound -> write_file
         # If it doesn't match compound, falls through to simple open_app
         if result is not None:
-            assert result[0] in ("write_file", "open_app")
+            assert result[0] in ("write_file", "open_app", "__compound_open_and_type")
 
     # ── Multi-word app alias tests ──
 
