@@ -114,19 +114,21 @@ class ImmuneSystem:
         serotonin = self._endocrine_system.get_hormone("serotonin")
         adrenaline = self._endocrine_system.get_hormone("adrenaline")
 
+        tier_lower = str(risk_tier).lower()
+
         # Rule 1: Protective mode — low well-being + stress → block DESTRUCTIVE even in automation
         if serotonin < 0.3 and cortisol > 0.5:
-            if risk_tier in ("DESTRUCTIVE", "CRITICAL"):
+            if tier_lower in ("destructive", "critical"):
                 return True, f"Protective mode: low well-being (serotonin={serotonin:.2f}) + stress (cortisol={cortisol:.2f}) — need confirmation"
 
         # Rule 2: High stress → conservative for DESTRUCTIVE actions only
         # MODERATE actions (write_file, set_volume, etc.) are trivially reversible
         # and should not be blocked by emotional state — only DESTRUCTIVE needs confirmation
-        if cortisol > 0.6 and risk_tier == "DESTRUCTIVE":
+        if cortisol > 0.6 and tier_lower == "destructive":
             return True, f"Stress elevated (cortisol={cortisol:.2f}) — recommending confirmation for {risk_tier} action"
 
         # Rule 3: High adrenaline → user may be rushing — add caution for DESTRUCTIVE
-        if adrenaline > 0.7 and risk_tier == "DESTRUCTIVE":
+        if adrenaline > 0.7 and tier_lower == "destructive":
             return True, f"High alertness (adrenaline={adrenaline:.2f}) — user may be rushing, recommending confirmation"
 
         # Rule 4: High dopamine → satisfaction/flow — relax for MODERATE
