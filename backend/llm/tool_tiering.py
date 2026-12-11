@@ -81,6 +81,7 @@ DOMAIN_TIERS: dict[str, dict] = {
             "dark mode", "light mode", "theme",
         ],
         "tools": [
+            "set_volume",
             "get_volume",
             "mute",
             "unmute",
@@ -186,7 +187,8 @@ DOMAIN_TIERS: dict[str, dict] = {
         "keywords": [
             "type text", "keyboard", "shortcut", "hotkey", "key",
             "ctrl", "alt", "shift", "click", "mouse", "scroll",
-            "drag", "tap", "hold key",
+            "drag", "tap", "hold key", "screenshot", "capture", "screen",
+            "clipboard", "copy", "paste",
         ],
         "tools": [
             "type_text_fast",
@@ -196,10 +198,41 @@ DOMAIN_TIERS: dict[str, dict] = {
             "mouse_scroll",
             "drag_and_drop",
             "get_mouse_position",
+            "screenshot",
+            "describe_screen",
             "screenshot_full",
             "screenshot_region",
             "screenshot_window",
             "take_window_screenshot",
+            "get_clipboard",
+            "copy_to_clipboard",
+        ],
+    },
+    "weather": {
+        "keywords": [
+            "weather", "forecast", "temperature", "rain", "climate", "outside",
+        ],
+        "tools": [
+            "get_weather",
+        ],
+    },
+    "reminders": {
+        "keywords": [
+            "remind", "reminder", "alarm", "alert",
+        ],
+        "tools": [
+            "set_reminder",
+        ],
+    },
+    "skills": {
+        "keywords": [
+            "skill", "skills", "macro", "learned", "procedure", "workflow",
+        ],
+        "tools": [
+            "list_skills",
+            "search_skills",
+            "execute_skill",
+            "delete_skill",
         ],
     },
     "browser": {
@@ -413,15 +446,10 @@ DOMAIN_TIERS: dict[str, dict] = {
             "terminal", "command line", "shell",
         ],
         "tools": [
-            "git_clone", "git_status", "git_diff", "git_log", "git_commit",
-            "git_push", "git_pull", "git_branch", "git_checkout",
-            "run_terminal", "run_code",
+            "git_clone",
+            "run_code",
             "docker_list", "docker_start", "docker_stop",
             "database_query", "port_scan",
-            "check_port", "kill_port",
-            "npm_install", "npm_run", "pip_install", "pip_list",
-            "syntax_check", "search_code", "find_files", "replace_in_file",
-            "count_lines", "get_file_stats",
         ],
     },
     "content_tools": {
@@ -432,7 +460,7 @@ DOMAIN_TIERS: dict[str, dict] = {
             "compare images", "compare picture",
         ],
         "tools": [
-            "calculate", "unit_convert", "timer", "cancel_timer",
+            "calculate", "unit_convert", "timer",
             "speed_test", "hash_string", "base64_encode", "base64_decode",
             "create_qr_code", "json_format", "csv_to_json", "json_to_csv",
             "compare_images",
@@ -447,15 +475,13 @@ DOMAIN_TIERS: dict[str, dict] = {
             "recent files", "recently opened",
             "restore point", "system restore",
             "user account", "user profile",
-            "scheduled task", "task scheduler",
+            "powershell", "script",
         ],
         "tools": [
             "list_startup_programs", "enable_startup_program", "disable_startup_program",
             "clipboard_history", "toggle_airplane_mode", "toggle_bluetooth",
             "set_wallpaper", "list_recent_files", "create_restore_point",
-            "list_user_accounts", "list_scheduled_tasks", "create_scheduled_task",
-            "delete_scheduled_task", "run_scheduled_task",
-            "run_powershell", "run_batch", "run_python", "run_node",
+            "list_user_accounts", "run_powershell",
         ],
     },
 }
